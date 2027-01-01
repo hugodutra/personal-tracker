@@ -11,20 +11,20 @@ import { getDb, runMigrations } from './db/index.ts';
 let singleton: AppAuth | undefined;
 
 export function getAuth(): AppAuth {
-	if (!singleton) {
-		const { db } = getDb();
-		if (!building) {
-			runMigrations(db);
-		}
-		singleton = createAuth(db, {
-			allowSignUp: false,
-			plugins: [sveltekitCookies(getRequestEvent)]
-		});
-	}
+  if (!singleton) {
+    const { db } = getDb();
+    if (!building) {
+      runMigrations(db);
+    }
+    singleton = createAuth(db, {
+      allowSignUp: false,
+      plugins: [sveltekitCookies(getRequestEvent)]
+    });
+  }
 
-	return singleton;
+  return singleton;
 }
 
 export function resetAuthForTesting(): void {
-	singleton = undefined;
+  singleton = undefined;
 }
