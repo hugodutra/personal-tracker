@@ -1,0 +1,222 @@
+// Six Months — Design System CSS Custom Properties
+// Imported once in src/routes/+layout.svelte.
+// Source of truth: /DESIGN.md (extracted from Stitch project 2171915992663490304)
+
+@use './variables' as *;
+
+@mixin dark-theme-tokens {
+	--color-primary: #6bbac2;
+	--color-on-primary: #0a2b2e;
+	--color-primary-container: #245d63;
+	--color-on-primary-container: #eff9fa;
+	--color-secondary: #e69b6c;
+	--color-on-secondary: #3d1c06;
+	--color-secondary-container: #6b3816;
+	--color-on-secondary-container: #ffdbc7;
+	--color-tertiary: #e59ea7;
+	--color-on-tertiary: #441a21;
+	--color-tertiary-container: #6b373f;
+	--color-on-tertiary-container: #ffd9dd;
+	--color-error: #ffb4ab;
+	--color-on-error: #690005;
+	--color-error-container: #93000a;
+	--color-on-error-container: #ffdad6;
+	--color-background: #1d201c;
+	--color-on-background: #e6e4df;
+	--color-surface: #1d201c;
+	--color-surface-dim: #171a16;
+	--color-surface-bright: #3c413a;
+	--color-surface-container-lowest: #171a16;
+	--color-surface-container-low: #232722;
+	--color-surface-container: #292d28;
+	--color-surface-container-high: #323730;
+	--color-surface-container-highest: #3c413a;
+	--color-on-surface: #e6e4df;
+	--color-surface-variant: #344244;
+	--color-on-surface-variant: #bfcaca;
+	--color-outline: #8b938b;
+	--color-outline-variant: #454d44;
+	--color-inverse-surface: #e6e4df;
+	--color-inverse-on-surface: #292d28;
+	--color-inverse-primary: #245d63;
+	--shadow-card: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+:root {
+	color-scheme: light dark;
+
+	// Consistency grid scale
+	--color-grid-0: #e0ddd5;
+	--color-grid-1: #bee2e6;
+	--color-grid-2: #7fb7bd;
+	--color-grid-3: #48868d;
+	--color-grid-4: #245d63;
+
+	// Light palette (default)
+	--color-primary: #245d63;
+	--color-on-primary: #ffffff;
+	--color-primary-container: #1b474c;
+	--color-on-primary-container: #ffffff;
+	--color-secondary: #914c18;
+	--color-on-secondary: #ffffff;
+	--color-secondary-container: #ffdbc7;
+	--color-on-secondary-container: #311300;
+	--color-tertiary: #5c2b33;
+	--color-on-tertiary: #ffffff;
+	--color-tertiary-container: #ffd9dd;
+	--color-on-tertiary-container: #360d15;
+	--color-error: #ba1a1a;
+	--color-on-error: #ffffff;
+	--color-error-container: #ffdad6;
+	--color-on-error-container: #410002;
+	--color-background: #eceae4;
+	--color-on-background: #161a1b;
+	--color-surface: #eceae4;
+	--color-surface-dim: #d8d4cb;
+	--color-surface-bright: #f8f7f4;
+	--color-surface-container-lowest: #f8f7f4;
+	--color-surface-container-low: #e5e2db;
+	--color-surface-container: #e0ddd5;
+	--color-surface-container-high: #dad6ce;
+	--color-surface-container-highest: #d2cec5;
+	--color-on-surface: #161a1b;
+	--color-surface-variant: #d9e6e7;
+	--color-on-surface-variant: #444e4f;
+	--color-outline: #717971;
+	--color-outline-variant: #c7c3b9;
+	--color-inverse-surface: #30312e;
+	--color-inverse-on-surface: #f2f1ec;
+	--color-inverse-primary: #6bbac2;
+
+	// Typography families (offline-safe fallbacks; self-hosted fonts added in Phase 5)
+	--font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+	--font-headline: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+	--font-title: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+	--font-body: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	--font-label: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	--font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+	// Type scale (size / line-height / weight / tracking)
+	--text-display-lg-size: 36px;
+	--text-display-lg-leading: 42px;
+	--text-display-lg-weight: 600;
+	--text-display-lg-tracking: -0.5px;
+
+	--text-display-lg-mobile-size: 28px;
+	--text-display-lg-mobile-leading: 34px;
+	--text-display-lg-mobile-weight: 600;
+	--text-display-lg-mobile-tracking: -0.3px;
+
+	--text-headline-lg-size: 24px;
+	--text-headline-lg-leading: 30px;
+	--text-headline-lg-weight: 600;
+	--text-headline-lg-tracking: -0.2px;
+
+	--text-headline-md-size: 20px;
+	--text-headline-md-leading: 26px;
+	--text-headline-md-weight: 600;
+	--text-headline-md-tracking: -0.1px;
+
+	--text-title-lg-size: 18px;
+	--text-title-lg-leading: 24px;
+	--text-title-lg-weight: 600;
+	--text-title-lg-tracking: 0px;
+
+	--text-title-md-size: 16px;
+	--text-title-md-leading: 22px;
+	--text-title-md-weight: 600;
+	--text-title-md-tracking: 0px;
+
+	--text-body-lg-size: 16px;
+	--text-body-lg-leading: 24px;
+	--text-body-lg-weight: 400;
+	--text-body-lg-tracking: 0px;
+
+	--text-body-md-size: 14px;
+	--text-body-md-leading: 20px;
+	--text-body-md-weight: 400;
+	--text-body-md-tracking: 0px;
+
+	--text-label-lg-size: 14px;
+	--text-label-lg-leading: 18px;
+	--text-label-lg-weight: 600;
+	--text-label-lg-tracking: 0.1px;
+
+	--text-label-md-size: 12px;
+	--text-label-md-leading: 16px;
+	--text-label-md-weight: 500;
+	--text-label-md-tracking: 0.2px;
+
+	--text-label-sm-size: 11px;
+	--text-label-sm-leading: 14px;
+	--text-label-sm-weight: 500;
+	--text-label-sm-tracking: 0.25px;
+
+	--text-mono-lg-size: 18px;
+	--text-mono-lg-leading: 24px;
+	--text-mono-lg-weight: 500;
+	--text-mono-lg-tracking: -0.2px;
+
+	--text-mono-md-size: 14px;
+	--text-mono-md-leading: 20px;
+	--text-mono-md-weight: 500;
+	--text-mono-md-tracking: 0px;
+
+	--text-mono-sm-size: 12px;
+	--text-mono-sm-leading: 16px;
+	--text-mono-sm-weight: 400;
+	--text-mono-sm-tracking: 0px;
+
+	// Spacing (8px base rhythm, 4px half-step)
+	--space-gutter-xs: 4px;
+	--space-gutter-sm: 8px;
+	--space-gutter-md: 12px;
+	--space-gutter-lg: 16px;
+	--space-gutter-xl: 24px;
+	--space-section: 32px;
+	--space-page-margin: 16px;
+
+	// Layout metrics
+	--layout-rail-width: #{$rail-width};
+	--layout-content-max-width: #{$content-max-width};
+	--layout-touch-target-min: #{$touch-target-min};
+
+	// Elevation
+	--shadow-card: 0 2px 12px rgba(27, 28, 25, 0.05);
+
+	// Shapes / radii
+	--radius-sm: 4px;
+	--radius-default: 6px;
+	--radius-md: 6px;
+	--radius-lg: 10px;
+	--radius-xl: 12px;
+	--radius-full: 9999px;
+
+	// Motion
+	--motion-state-change-duration: 100ms;
+	--motion-state-change-delay: 0ms;
+	--motion-state-change-easing: ease-out;
+
+	--motion-surface-enter-duration: 220ms;
+	--motion-surface-enter-delay: 0ms;
+	--motion-surface-enter-easing: cubic-bezier(0.2, 0, 0, 1);
+
+	--motion-surface-exit-duration: 150ms;
+	--motion-surface-exit-delay: 0ms;
+	--motion-surface-exit-easing: cubic-bezier(0.3, 0, 1, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		@include dark-theme-tokens;
+	}
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	@include dark-theme-tokens;
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
+}

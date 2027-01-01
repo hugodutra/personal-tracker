@@ -1,0 +1,10 @@
+// Six Months — Static SCSS Layout & Breakpoint Variables
+// Pure compile-time variables (emits zero CSS when @use'd in component <style lang="scss"> blocks).
+// Source of truth: /DESIGN.md
+
+$bp-mobile: 390px;
+$bp-tablet: 768px;
+$bp-desktop: 1280px;
+$rail-width: 240px;
+$content-max-width: 1120px;
+$touch-target-min: 48px;
