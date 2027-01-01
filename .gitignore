@@ -22,3 +22,8 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Local SQLite database files (Phase 3+)
+/data/*.db
+/data/*.db-shm
+/data/*.db-wal
