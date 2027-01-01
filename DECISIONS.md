@@ -15,6 +15,9 @@ Chronological log of architectural and technical decisions for the Self-Hosted O
 | [DEC-005](#dec-005-docker-compose-hosting-on-hugoslab) | 2027-01-01 | Docker Compose (Node app + Caddy) on `hugoslab` | Accepted |
 | [DEC-006](#dec-006-lan-only-https-via-real-domain--lets-encrypt-dns-01--local-dns) | 2027-01-01 | LAN-only HTTPS via Real Domain + Let's Encrypt DNS-01 + Local DNS | Accepted |
 | [DEC-007](#dec-007-automated-sqlite-online-backups--encrypted-off-host-sync-via-systemd-timer) | 2027-01-01 | Atomic `sqlite3 .backup` + Encrypted Off-Host Sync via `systemd` Timer | Accepted |
+| [DEC-008](#dec-008-styling-layer-scss-sass--css-custom-properties) | 2027-01-01 | Styling Layer: SCSS (`sass`) + CSS Custom Properties | Accepted |
+| [DEC-009](#dec-009-code-quality-formatting--unit-test-baseline) | 2027-01-01 | Code Quality, Formatting & Unit Test Baseline (ESLint, Prettier, Vitest unit-only) | Accepted |
+| [DEC-010](#dec-010-design-tokens-designmd-srcstyles-lib-imports--offline-font-deferral) | 2027-01-01 | Design Tokens (`DESIGN.md`), `src/styles/`, `#lib/*` Imports & Offline Font Deferral | Accepted |
 
 ---
 
@@ -127,3 +130,53 @@ Chronological log of architectural and technical decisions for the Self-Hosted O
   - **Local-only snapshots:** Leaves data vulnerable to laptop SSD loss.
   - **Plain `cron`:** Lacks built-in catch-up (`Persistent=true`) and unified `journalctl` logging.
 - **Consequences:** Requires configuring an `rclone` encrypted remote (`rclone crypt`) or `rsync` target during Phase 4.
+
+---
+
+### DEC-008: Styling Layer: SCSS (`sass`) + CSS Custom Properties
+- **Date:** 2027-01-01
+- **Status:** Accepted
+- **Context:** Needed a styling approach for SvelteKit 3 that integrates cleanly with the **Six Months** design tokens extracted from Stitch project `2171915992663490304`, supports light and dark themes, and stays simple and readable over the long term.
+- **Decision:** Use **SCSS** via Dart Sass (`sass@^1.70.0` matching Vite 8's peer range) with `vitePreprocess()` configured in `vite.config.ts`, paired with compile-time variables in `src/styles/_variables.scss`, runtime **CSS custom properties** in `src/styles/tokens.scss`, and Svelte scoped `<style lang="scss">` blocks.
+- **Rationale:**
+  - Svelte scopes component styles natively without utility-class clutter in markup, keeping complex layouts (e.g., workout set tables and the 26-week consistency grid) readable and easy to inspect.
+  - Splitting compile-time variables (`_variables.scss`) from runtime `:root` custom properties (`tokens.scss`) ensures components using `@use '../styles/variables' as *;` emit zero duplicate `:root` rules and zero unused-selector warnings.
+  - Runtime CSS custom properties allow seamless light/dark theme switching (`prefers-color-scheme` + `[data-theme]` override) without duplicating component styles.
+  - Pure-JS `sass@^1.70.0` satisfies Vite 8 peer requirements; its optional `@parcel/watcher` build script is explicitly denied (`false`) in `pnpm-workspace.yaml` `allowBuilds`.
+- **Alternatives Rejected:**
+  - **Tailwind CSS v4 (`sv add tailwindcss`):** Maps closely to Stitch prototype HTML, but adds a utility-class abstraction layer and verbose markup compared to semantic Svelte scoped styles.
+  - **Plain CSS without SCSS:** Viable, but lacks SCSS variables/mixins for shared breakpoints and dark-theme token mixins.
+- **Consequences:** Phase 5 UI components ported from Stitch prototypes will translate Stitch utility classes into scoped SCSS referencing `var(--...)` tokens from `src/styles/tokens.scss` and breakpoints from `src/styles/_variables.scss`.
+
+---
+
+### DEC-009: Code Quality, Formatting & Unit Test Baseline
+- **Date:** 2027-01-01
+- **Status:** Accepted
+- **Context:** Needed fast, zero-friction quality gates from day one of the codebase without prematurely adding heavy browser test runners before interactive screens exist.
+- **Decision:** Scaffold **ESLint**, **Prettier**, and **Vitest (`usages:unit`)** via the official `sv add` CLI, paired with `svelte-check`. Ignore `*.md` in `.prettierignore` to preserve hand-formatted tables and Mermaid diagrams in living docs (`ARCHITECTURE.md`, `DECISIONS.md`, `DESIGN.md`).
+- **Rationale:**
+  - First-party SvelteKit 3 ESLint/Prettier/Vitest configuration stays maintainable and aligns with Svelte 5 runes.
+  - Unit-only Vitest (`pnpm test` running `pnpm run test:unit --run`) runs in under a second with no Playwright browser binaries to download during Phase 2.
+- **Alternatives Rejected:**
+  - **Vitest browser/component mode + Playwright upfront:** Adds browser download and CI complexity before any interactive UI components exist; can be added later in Phase 5 if needed.
+- **Consequences:** Every ticket and phase exit gate requires `pnpm check`, `pnpm lint`, `pnpm test`, and `pnpm build` to pass cleanly.
+
+---
+
+### DEC-010: Design Tokens (`DESIGN.md`), `src/styles/`, `#lib/*` Imports & Offline Font Deferral
+- **Date:** 2027-01-01
+- **Status:** Accepted
+- **Context:** SvelteKit 3 / `sv` 1.13 scaffolds `vite.config.ts` (no `svelte.config.js`), `pnpm-workspace.yaml` (`engineStrict` + `allowBuilds`), `devEngines` in `package.json`, and Node subpath imports (`#lib` / `#lib/*`). Meanwhile, Stitch project `2171915992663490304` defines `Cormorant Garamond`, `DM Sans`, and `IBM Plex Mono`, and the app must remain 100% functional offline.
+- **Decision:**
+  - Store the canonical human-readable token specification in `DESIGN.md` at the repo root (mirroring `ARCHITECTURE.md` and `DECISIONS.md`).
+  - Place global stylesheets in `src/styles/` (`_variables.scss`, `tokens.scss`, `global.scss`), imported once in `src/routes/+layout.svelte`.
+  - Follow SvelteKit 3 defaults: configure plugins/adapter/preprocess in `vite.config.ts`, manage `pnpm` v10 build-script allowlists via `pnpm-workspace.yaml` `allowBuilds` (superseding the older `pnpm.onlyBuiltDependencies` phrasing noted in DEC-001), and use Node subpath imports (`#lib/<file>.ts`) with explicit extensions.
+  - Omit external CDN font links in Phase 2 (using system font fallbacks until self-hosted `@fontsource` packages are added in Phase 5).
+- **Rationale:**
+  - Staying aligned with `sv` 1.13 / SvelteKit 3 native conventions avoids fighting generated tooling.
+  - Guarantees the offline-first PWA never makes external third-party font network requests.
+- **Alternatives Rejected:**
+  - **Google Fonts `<link>` in `src/app.html`:** Breaks offline purity and introduces external network dependencies.
+  - **Bundling `@fontsource` in Phase 2:** Unnecessary payload before feature screens exist; cleanly deferred to Phase 5.
+- **Consequences:** `DESIGN.md` and `src/styles/tokens.scss` / `src/styles/_variables.scss` must be kept in sync whenever tokens evolve.
