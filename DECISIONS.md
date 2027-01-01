@@ -18,6 +18,9 @@ Chronological log of architectural and technical decisions for the Self-Hosted O
 | [DEC-008](#dec-008-styling-layer-scss-sass--css-custom-properties) | 2027-01-01 | Styling Layer: SCSS (`sass`) + CSS Custom Properties | Accepted |
 | [DEC-009](#dec-009-code-quality-formatting--unit-test-baseline) | 2027-01-01 | Code Quality, Formatting & Unit Test Baseline (ESLint, Prettier, Vitest unit-only) | Accepted |
 | [DEC-010](#dec-010-design-tokens-designmd-srcstyles-lib-imports--offline-font-deferral) | 2027-01-01 | Design Tokens (`DESIGN.md`), `src/styles/`, `#lib/*` Imports & Offline Font Deferral | Accepted |
+| [DEC-011](#dec-011-auth-factory-cli-seeding-public-origin-rate-limiting--security-headers) | 2027-01-02 | Auth Factory, CLI Seeding, Public Origin, Rate Limiting & Security Headers | Accepted |
+| [DEC-012](#dec-012-pwa-v2-withpwa--single-user-offline-html-caching-trade-off) | 2027-01-02 | PWA v2 `withPwa` & Single-User Offline HTML Caching Trade-Off | Accepted |
+| [DEC-013](#dec-013-sync-timestamps-persist-before-ack-invariant--secure-context) | 2027-01-02 | Sync Timestamps, Persist-Before-Ack Invariant & Secure Context | Accepted |
 
 ---
 
@@ -180,3 +183,70 @@ Chronological log of architectural and technical decisions for the Self-Hosted O
   - **Google Fonts `<link>` in `src/app.html`:** Breaks offline purity and introduces external network dependencies.
   - **Bundling `@fontsource` in Phase 2:** Unnecessary payload before feature screens exist; cleanly deferred to Phase 5.
 - **Consequences:** `DESIGN.md` and `src/styles/tokens.scss` / `src/styles/_variables.scss` must be kept in sync whenever tokens evolve.
+
+---
+
+### DEC-011: Auth Factory, CLI Seeding, Public Origin, Rate Limiting & Security Headers
+- **Date:** 2027-01-02
+- **Status:** Accepted
+- **Context:** Implementing Better Auth (`ADR-4`) in a SvelteKit 3 + Node 24 app surfaced five operational boundaries: keeping public sign-up locked down while allowing standalone CLI user seeding without SvelteKit virtual modules (`$app/*`), configuring public origin and cookie security behind Caddy, persisting auth rate limits across restarts, applying baseline HTTP security headers without duplicating reverse-proxy CSP, and locating Drizzle SQL migrations reliably inside a Phase 4 Docker container.
+- **Decision:**
+  - **Pure Auth Factory & CLI Seeding:** Separate Better Auth instantiation into a pure Node/TypeScript factory `createAuth(db, options)` in `src/lib/server/auth-config.ts` (zero `$app/*` imports) that defaults to `disableSignUp: true` and validates `BETTER_AUTH_SECRET` (rejecting empty, `<32`-char, `replace-with-*`, and Better Auth default fallback strings). Production wraps it via `getAuth()` (`src/lib/server/auth.ts`) with `allowSignUp: false` and `sveltekitCookies(getRequestEvent)`. Standalone CLI seeding (`pnpm auth:seed` → `node --env-file-if-exists=.env scripts/auth-seed.ts`) runs directly under Node 24 type stripping, executes pending Drizzle migrations, checks `user.email` idempotently in `seedInitialUser()` (`src/lib/server/seed-user.ts`), and only passes `allowSignUp: true` (with `rateLimitEnabled: false`) when creating the initial user.
+  - **Canonical Public Origin:** Treat `BETTER_AUTH_URL` as the canonical public origin (falling back to `ORIGIN`, then `http://localhost:3000`). Derive `advanced.useSecureCookies` from `baseURL.startsWith('https://')` and populate `trustedOrigins` from `baseURL` plus `ORIGIN` (matching SvelteKit `adapter-node`'s `ORIGIN` behind Caddy in Phase 4).
+  - **Database-Backed Rate Limiting:** Enable Better Auth's built-in `rateLimit` with `storage: 'database'` (global `window: 60` / `max: 100`, plus `/sign-in/email` override `window: 60` / `max: 10`), backed by the `rate_limit` table in `src/lib/server/db/auth-schema.ts` and `drizzle/0000_mean_starjammers.sql`.
+  - **Baseline Security Headers:** Attach `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `X-Frame-Options: DENY` to every SvelteKit response via `applySecurityHeaders()` in `src/hooks.server.ts` (`src/lib/server/route-guard.ts`). Content-Security-Policy (CSP) is intentionally deferred to Phase 4 Caddy alongside TLS termination.
+  - **Migrations Path Contract:** Support a `MIGRATIONS_DIR` environment override in `resolveMigrationsFolder()` (`src/lib/server/db/index.ts`), falling back to `<cwd>/drizzle` and then the package-relative `drizzle/` folder. Phase 4 Docker images must either `COPY drizzle ./drizzle` into the runtime working directory or set `MIGRATIONS_DIR`.
+- **Rationale:**
+  - Keeps production open sign-up permanently disabled while letting `pnpm auth:seed` and Vitest exercise the exact same Better Auth hashing and schema logic without a running HTTP server or bundler.
+  - Deriving `useSecureCookies` from `BETTER_AUTH_URL` allows local HTTP smoke tests to work out of the box while automatically enforcing `Secure` cookies over Phase 4 HTTPS.
+  - SQLite-backed `rate_limit` persists throttle counters across container restarts without adding Redis, and keeps `/api/health` and public PWA assets short-circuited before any `getSession` SQLite query.
+- **Alternatives Rejected:**
+  - **Importing `$app/server` directly in `auth-config.ts`:** Prevents running `scripts/auth-seed.ts` under plain Node 24 without a Vite/SvelteKit runner.
+  - **Direct SQL password insertion in the seed script:** Couples seeding to Better Auth's internal scrypt hash format and risks drift on upgrades.
+  - **In-memory rate limiting:** Resets on every restart and cannot be verified consistently against the SQLite store.
+  - **Hardcoding CSP inside `hooks.server.ts` in Phase 3:** Premature before Phase 4 Caddy headers and Phase 5 inline/asset requirements are finalized.
+- **Consequences:** Phase 4 must set matching `ORIGIN` and `BETTER_AUTH_URL` (`https://fit.<domain>`), configure CSP in Caddy, and include `COPY drizzle ./drizzle` (or `MIGRATIONS_DIR`) in the production Dockerfile.
+
+---
+
+### DEC-012: PWA v2 `withPwa` & Single-User Offline HTML Caching Trade-Off
+- **Date:** 2027-01-02
+- **Status:** Accepted
+- **Context:** Configuring offline app-shell caching (`ADR-3`) on SvelteKit 3 + Vite 8 + `@sveltejs/adapter-node` required aligning with `@vite-pwa/sveltekit` v2 (`^2.0.6`), which exposes `withPwa` and Workbox v8 build integration rather than the v1 plugin API. Because the app uses pure server-side rendering (`adapter-node`, no prerendered HTML routes) and protects `/` behind Better Auth sessions, Workbox's default precache glob and SPA `navigateFallback` assumptions do not apply cleanly.
+- **Decision:**
+  - Configure `withPwa(kitConfig, ...)` in `vite.config.ts` (bypassed under `VITEST`) with `strategies: 'generateSW'`, `registerType: 'autoUpdate'`, `injectRegister: false` (registered client-side in `src/routes/+layout.svelte` via `virtual:pwa-register`), `generateSW.navigateFallback: null`, `globStrict: false` (avoiding build failure from v2's auto-appended `prerendered/**/*.{html,json}` pattern when no routes are prerendered), and `globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff,woff2,webmanifest}']`.
+  - Add `magicast` (`^0.5.5`) as an explicit devDependency so Workbox v8 / `@unplugin-pwa/vite` succeeds cleanly under Vite 8 during `vite build`.
+  - Configure Workbox `runtimeCaching`:
+    - `NetworkOnly` for all `/api/*` routes (auth endpoints, `/api/health`, `/api/sync` are never served from SW cache).
+    - `NetworkFirst` (`cacheName: 'six-months-pages'`, `networkTimeoutSeconds: 3`, `cacheableResponse: { statuses: [200] }`) for document navigations (`request.mode === 'navigate'`) excluding `/api/*` and `/login`.
+- **Rationale:**
+  - Restricting `six-months-pages` to `statuses: [200]` ensures unauthenticated `303` redirects to `/login` are never cached as app shell responses.
+  - `NetworkFirst` with a 3-second timeout keeps online pages fresh on home Wi-Fi while serving the last authenticated HTML shell immediately when offline at the gym.
+  - Explicit `magicast` installation eliminates a transitive peer-dependency build break in Vite 8 without pinning outdated Vite/SvelteKit versions.
+- **Alternatives Rejected:**
+  - **Prerendering a static `/offline` or SPA shell fallback:** Requires duplicating or stubbing SSR layout/auth behavior and still requires hydrating authenticated state from IndexedDB.
+  - **Custom `injectManifest` Service Worker in Phase 3:** More boilerplate to maintain when `generateSW` runtime caching rules cover all Phase 3–4 needs cleanly.
+  - **Caching `/api/*` responses in the Service Worker:** Duplicates IndexedDB (`Dexie.js`), risks serving stale auth/session state, and complicates the Offline + Auth contract.
+- **Consequences:**
+  - **Accepted single-user LAN trade-off (`ADR-4`):** Caching authenticated HTML in `six-months-pages` assumes a single-user personal device; cached HTML remains in Cache Storage on that device until refreshed or evicted.
+  - **Phase 5+ multi-user trigger:** If multi-user or shared-device support is ever enabled, the sign-out flow must explicitly purge `caches.delete('six-months-pages')` (and clear local IndexedDB stores) before navigating to `/login`.
+
+---
+
+### DEC-013: Sync Timestamps, Persist-Before-Ack Invariant & Secure Context
+- **Date:** 2027-01-02
+- **Status:** Accepted
+- **Context:** Implementing the Phase 3 offline outbox (`Dexie.js`) and `POST /api/sync` LWW endpoint (`ADR-3`) required locking down the wire timestamp format, defining safe acknowledgment semantics before Phase 5 domain tables exist, and deciding whether client UUID generation needs a non-Secure-Context fallback.
+- **Decision:**
+  - **UTC Millisecond Epoch Integers:** Standardize `updatedAt` (`number`) and `deletedAt` (`number | null`)—as well as `lastPulledAt`, `lastSyncedAt`, and `serverTime`—as non-negative safe integer UTC millisecond timestamps (`Date.now()`).
+  - **Strict Persist-Before-Ack Invariant:** `POST /api/sync` (`src/routes/api/sync/+server.ts` + `processSyncRequest()` in `src/lib/server/sync/lww.ts`) only appends a mutation's `id` to `acceptedIds` after a registered `SyncEntityHandler` durably persists (or resolves via `shouldAcceptIncoming`) that mutation and returns `true`. In Phase 3, no domain entity handlers are registered (`processSyncRequest(parsed, {})`), so `POST /api/sync` validates payloads strictly and returns `acceptedIds: []`. On the client (`runSync()` in `src/lib/offline/sync-client.ts`), only IDs both sent in the current request and echoed in `acceptedIds` are removed from Dexie's `outbox`.
+  - **`crypto.randomUUID()` & Secure Context Alignment:** Generate client outbox mutation IDs directly with `crypto.randomUUID()` (`src/lib/offline/outbox.ts`) without a custom fallback, relying on `ADR-6` (production HTTPS via Caddy Let's Encrypt DNS-01 and local dev on `localhost`).
+- **Rationale:**
+  - Integer UTC millisecond timestamps match Better Auth's SQLite `timestamp_ms` columns, avoid ISO-8601 string parsing and fractional-second normalization pitfalls, and compare/index directly in both SQLite and IndexedDB.
+  - Returning `acceptedIds: []` for unhandled entities prevents a Phase 3 stub from ever silently discarding queued client writes; any unacknowledged mutation stays safely in IndexedDB until a real handler persists it.
+  - `crypto.randomUUID()` is native in all modern browsers and Node 24 inside a Secure Context, which Service Workers, `Secure` cookies, and Android WebAPK installation already require (`ADR-6`).
+- **Alternatives Rejected:**
+  - **ISO-8601 UTC timestamp strings:** Larger wire/storage representation and vulnerable to subtle lexical ordering bugs if milliseconds or offsets vary.
+  - **Echoing all incoming mutation IDs in `acceptedIds` during Phase 3:** Would violate durability by telling clients to delete outbox entries that were never persisted to SQLite.
+  - **Bundling a `uuid` package or `Math.random()` fallback for plain HTTP LAN access:** Plain HTTP breaks Service Workers and `Secure` cookies anyway, so supporting non-Secure-Context UUID generation would mask a broken deployment rather than fix it.
+- **Consequences:** Phase 5 domain tables must store `updated_at` and `deleted_at` as SQLite integer UTC millisecond timestamps and register typed `SyncEntityHandler` implementations with `processSyncRequest()`. Any attempt to run the app over plain HTTP on a non-localhost LAN IP is intentionally unsupported (`ADR-6`).
