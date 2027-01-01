@@ -1,13 +1,70 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { browser } from '$app/env';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { APP_MOTTO, APP_NAME } from '#lib/app.ts';
   import { authClient } from '#lib/auth-client.ts';
+  import { getOfflineDb } from '#lib/offline/db.ts';
+  import { attachSyncTriggers, runSync } from '#lib/offline/sync-client.ts';
+  import type { SyncStatus } from '#lib/sync/types.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
   let isSigningOut = $state(false);
   let signOutError = $state('');
+
+  let syncStatus = $state<SyncStatus>('idle');
+  let pendingCount = $state(0);
+  let isSyncing = $state(false);
+  let isMounted = false;
+
+  const syncStatusLabel = $derived.by(() => {
+    if (syncStatus === 'syncing') return 'Syncing…';
+    if (syncStatus === 'synced' && pendingCount === 0) return 'Synced on home Wi-Fi';
+    if (syncStatus === 'unauthorized') return 'Session expired · Saved on device';
+    return 'Saved on device';
+  });
+
+  async function triggerSync(): Promise<void> {
+    if (!browser || isSyncing) return;
+
+    isSyncing = true;
+    syncStatus = 'syncing';
+
+    try {
+      const result = await runSync(getOfflineDb());
+      if (!isMounted) return;
+
+      pendingCount = result.pendingCount;
+      syncStatus = result.status;
+    } catch {
+      if (!isMounted) return;
+      syncStatus = 'error';
+    } finally {
+      if (isMounted) {
+        isSyncing = false;
+      }
+    }
+  }
+
+  onMount(() => {
+    if (!browser) return;
+
+    isMounted = true;
+    void triggerSync();
+
+    const detach = attachSyncTriggers(() => {
+      if (syncStatus !== 'unauthorized') {
+        void triggerSync();
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      detach();
+    };
+  });
 
   async function handleSignOut(): Promise<void> {
     if (isSigningOut) return;
@@ -40,6 +97,31 @@
     <h1 id="app-title" class="title">{APP_NAME}</h1>
     <p class="motto">{APP_MOTTO}</p>
 
+    <div class="sync-bar">
+      <div class="sync-meta" role="status" aria-live="polite">
+        <span class="sync-label">{syncStatusLabel}</span>
+        {#if pendingCount > 0}
+          <span class="sync-pending mono-num">
+            {pendingCount}
+            {pendingCount === 1 ? 'change' : 'changes'} waiting
+          </span>
+        {/if}
+      </div>
+
+      <button type="button" class="action-button" disabled={isSyncing} onclick={triggerSync}>
+        {isSyncing ? 'Syncing…' : 'Sync now'}
+      </button>
+    </div>
+
+    {#if syncStatus === 'unauthorized'}
+      <p class="reauth-notice" role="status">
+        Your session expired. Local entries remain safe on this device.
+        <a class="reauth-link" href={`${resolve('/login')}?reason=unauthorized`}>
+          Sign in to resume sync
+        </a>
+      </p>
+    {/if}
+
     <div class="account-bar">
       <div class="account-info">
         <span class="badge mono-num">Signed in</span>
@@ -48,7 +130,7 @@
         {/if}
       </div>
 
-      <button type="button" class="sign-out-button" disabled={isSigningOut} onclick={handleSignOut}>
+      <button type="button" class="action-button" disabled={isSigningOut} onclick={handleSignOut}>
         {isSigningOut ? 'Signing out…' : 'Sign out'}
       </button>
     </div>
@@ -111,6 +193,7 @@
     color: var(--color-on-surface-variant);
   }
 
+  .sync-bar,
   .account-bar {
     display: flex;
     flex-wrap: wrap;
@@ -119,6 +202,55 @@
     gap: var(--space-gutter-md);
     padding-top: var(--space-gutter-md);
     border-top: 1px solid var(--color-outline-variant);
+  }
+
+  .sync-meta {
+    display: grid;
+    gap: var(--space-gutter-xs);
+    min-width: 0;
+  }
+
+  .sync-label {
+    font-family: var(--font-label);
+    font-size: var(--text-label-lg-size);
+    font-weight: var(--text-label-lg-weight);
+    line-height: var(--text-label-lg-leading);
+    letter-spacing: var(--text-label-lg-tracking);
+    color: var(--color-on-surface);
+  }
+
+  .sync-pending {
+    font-size: var(--text-mono-sm-size);
+    line-height: var(--text-mono-sm-leading);
+    color: var(--color-on-surface-variant);
+  }
+
+  .reauth-notice {
+    padding: var(--space-gutter-md);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-variant);
+    color: var(--color-on-surface);
+    border: 1px solid var(--color-outline-variant);
+    font-size: var(--text-body-md-size);
+    line-height: var(--text-body-md-leading);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-gutter-xs);
+    align-items: center;
+  }
+
+  .reauth-link {
+    color: var(--color-primary);
+    font-family: var(--font-label);
+    font-weight: var(--text-label-lg-weight);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+      border-radius: var(--radius-sm);
+    }
   }
 
   .account-info {
@@ -147,7 +279,7 @@
     line-height: var(--text-mono-sm-leading);
   }
 
-  .sign-out-button {
+  .action-button {
     min-height: $touch-target-min;
     padding: var(--space-gutter-sm) var(--space-gutter-lg);
     border: 1px solid var(--color-outline-variant);
