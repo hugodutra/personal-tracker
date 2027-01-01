@@ -1,54 +1,35 @@
-# sv
+# Six Months
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Six Months is a self-hosted, offline-first personal fitness and body-metrics logbook progressive web app (PWA).
 
-## Creating a project
+## Documentation
 
-If you're seeing this, you've probably already done this step. Congrats!
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — system architecture and technical contracts
+- [DECISIONS.md](./DECISIONS.md) — architectural and technical decision log
+- [DESIGN.md](./DESIGN.md) — design system tokens and content guidance
 
-```sh
-# create a new project
-npx sv create my-app
-```
+## Environment setup
 
-To recreate this project with the same configuration:
-
-```sh
-# recreate this project
-pnpm dlx sv@1.13.0 create --template minimal --types ts --no-add-ons --install pnpm .
-```
-
-## Adding features
-
-Add features to your project with `sv add`:
+Copy the environment template and adjust the placeholder values for local development:
 
 ```sh
-npx sv add
+cp .env.example .env
 ```
 
-For example, to add Tailwind CSS:
+## Local development
+
+Install dependencies and start the development server:
 
 ```sh
-npx sv add tailwindcss
+pnpm install
+pnpm dev
 ```
 
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+## Quality commands
 
 ```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+pnpm check
+pnpm lint
+pnpm test
+pnpm build
 ```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.

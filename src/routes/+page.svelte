@@ -7,8 +7,8 @@
 </svelte:head>
 
 <main class="shell">
-	<section class="card" aria-labelledby="app-title">
-		<p class="eyebrow">Personal logbook</p>
+	<section class="card" aria-labelledby="shell-eyebrow">
+		<p id="shell-eyebrow" class="eyebrow">Personal logbook</p>
 		<h1 id="app-title" class="title">{APP_NAME}</h1>
 		<p class="motto">{APP_MOTTO}</p>
 		<p class="status">

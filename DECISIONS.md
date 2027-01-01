@@ -137,12 +137,12 @@ Chronological log of architectural and technical decisions for the Self-Hosted O
 - **Date:** 2027-01-01
 - **Status:** Accepted
 - **Context:** Needed a styling approach for SvelteKit 3 that integrates cleanly with the **Six Months** design tokens extracted from Stitch project `2171915992663490304`, supports light and dark themes, and stays simple and readable over the long term.
-- **Decision:** Use **SCSS** via Dart Sass (`sass@^1.70.0` matching Vite 8's peer range) with `vitePreprocess()` configured in `vite.config.ts`, paired with compile-time variables in `src/styles/_variables.scss`, runtime **CSS custom properties** in `src/styles/tokens.scss`, and Svelte scoped `<style lang="scss">` blocks.
+- **Decision:** Use **SCSS** via Dart Sass (`sass@^1.109.0` matching Vite 8's peer range) with `vitePreprocess()` configured in `vite.config.ts`, paired with compile-time variables in `src/styles/_variables.scss`, runtime **CSS custom properties** in `src/styles/tokens.scss`, and Svelte scoped `<style lang="scss">` blocks.
 - **Rationale:**
   - Svelte scopes component styles natively without utility-class clutter in markup, keeping complex layouts (e.g., workout set tables and the 26-week consistency grid) readable and easy to inspect.
   - Splitting compile-time variables (`_variables.scss`) from runtime `:root` custom properties (`tokens.scss`) ensures components using `@use '../styles/variables' as *;` emit zero duplicate `:root` rules and zero unused-selector warnings.
   - Runtime CSS custom properties allow seamless light/dark theme switching (`prefers-color-scheme` + `[data-theme]` override) without duplicating component styles.
-  - Pure-JS `sass@^1.70.0` satisfies Vite 8 peer requirements; its optional `@parcel/watcher` build script is explicitly denied (`false`) in `pnpm-workspace.yaml` `allowBuilds`.
+  - Pure-JS `sass@^1.109.0` satisfies Vite 8 peer requirements; its optional `@parcel/watcher` build script is explicitly denied (`false`) in `pnpm-workspace.yaml` `allowBuilds`.
 - **Alternatives Rejected:**
   - **Tailwind CSS v4 (`sv add tailwindcss`):** Maps closely to Stitch prototype HTML, but adds a utility-class abstraction layer and verbose markup compared to semantic Svelte scoped styles.
   - **Plain CSS without SCSS:** Viable, but lacks SCSS variables/mixins for shared breakpoints and dark-theme token mixins.
